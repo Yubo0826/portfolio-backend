@@ -1,0 +1,36 @@
+# 本機一鍵啟動：docker compose up --build
+# 資料庫是容器內獨立的一份，不會動到本機或正式環境的資料
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: portfolio
+    ports:
+      - "5433:5432" # 5433：避開本機已安裝的 PostgreSQL
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
+      NODE_ENV: development # 開放 localhost CORS
+      # 以下從專案根目錄的 .env 帶入，沒設也能啟動（寄信、搜尋會失敗）
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      TIINGO_API_KEY: ${TIINGO_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

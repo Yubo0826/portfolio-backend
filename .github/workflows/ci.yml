@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+jobs:
+  test:
+    name: 單元與整合測試
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: portfolio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/portfolio_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/portfolio_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: 套用 migration（從空資料庫建出完整 schema）
+        run: npx prisma migrate deploy
+      - run: npm test
+
+  docker:
+    name: Docker 映像檔建置與啟動檢查
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 用 docker compose 建置並啟動（API + PostgreSQL）
+        run: docker compose up -d --build
+      - name: 等 API 起來並回應
+        run: curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:3000/api/portfolio
+      - name: 失敗時印出容器 log
+        if: failure()
+        run: docker compose logs

@@ -24,7 +24,8 @@ export function collectAlerts(rows, prices) {
 }
 
 // ponytail: 跟著每日排程 15:30 檢查一次，只看當下報價，抓不到盤中觸價；要盤中通知得改成更密的排程
-export async function checkWatchlistAlerts() {
+// getPrice / send 可替換：整合測試注入假報價與假寄信，不打 Yahoo、不真的寄
+export async function checkWatchlistAlerts({ getPrice = getLatestPrice, send = sendEmail } = {}) {
   const rows = await prisma.watchlist.findMany({
     where: { target_price: { not: null }, alerted_at: null },
     include: { users: true },
@@ -33,11 +34,11 @@ export async function checkWatchlistAlerts() {
 
   const symbols = [...new Set(rows.map(r => r.symbol))];
   const prices = Object.fromEntries(
-    await Promise.all(symbols.map(async s => [s, await getLatestPrice(s)]))
+    await Promise.all(symbols.map(async s => [s, await getPrice(s)]))
   );
 
   for (const { email, items } of collectAlerts(rows, prices)) {
-    const sent = await sendEmail(email, `《通知》關注清單有 ${items.length} 檔到達目標價`, buildAlertEmailTemplate(items));
+    const sent = await send(email, `《通知》關注清單有 ${items.length} 檔到達目標價`, buildAlertEmailTemplate(items));
     // 寄失敗就不標記，明天再試
     if (!sent) continue;
     await prisma.watchlist.updateMany({
