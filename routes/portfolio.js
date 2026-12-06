@@ -17,6 +17,8 @@ router.get('/', async (req, res) => {
     // 各列幣別不同時相加會得到台幣加美金的無意義數字（參考 services/portfolioService.js 的反例）。
     const portfolios = await prisma.portfolios.findMany({
       where: { uid },
+      // 沒指定排序時 PostgreSQL 順序不固定（UPDATE 後該列可能跑到最後），前端又拿第一筆當預設組合
+      orderBy: { id: 'asc' },
       include: {
         holdings: {
           select: {
