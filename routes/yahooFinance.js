@@ -171,6 +171,20 @@ const buildRecommendationCard = async ({ symbol, score }) => {
   };
 };
 
+/**
+ * 回測：同樣的每日淨投入改買基準。flow > 0 以當日價格買進、< 0 賣出（最多賣光，不放空），回傳每日市值。
+ * flows、prices 逐日對齊，都已換成同一幣別；當日沒價格回 null。
+ */
+export const benchmarkValues = (flows, prices) => {
+  let units = 0;
+  return flows.map((flow, i) => {
+    const px = prices[i];
+    if (!(px > 0)) return null;
+    units = Math.max(0, units + flow / px);
+    return units * px;
+  });
+};
+
 // 搜尋股票代碼（模糊查詢）
 router.get('/symbol', async (req, res) => {
     const { query } = req.query;
@@ -238,6 +252,12 @@ router.get('/holdings-chart', async (req, res) => {
       : null;
     if (onlySymbols && onlySymbols.size > 100) {
       return res.status(400).json({ message: 'symbols accepts at most 100 entries' });
+    }
+
+    // 可選：回測基準（例如 VT、0050），每點多一個 benchmark：同樣的資金進出改買它的市值
+    const benchmark = req.query.benchmark ? normalizeSymbol(req.query.benchmark) : null;
+    if (benchmark && !/^[A-Z0-9^][A-Z0-9.^=-]{0,14}$/.test(benchmark)) {
+      return res.status(400).json({ message: 'invalid benchmark symbol' });
     }
 
     // 1) 抓此 portfolio 的所有交易（依日期排序），有指定 symbols 時只留那些
@@ -367,10 +387,37 @@ router.get('/holdings-chart', async (req, res) => {
     // 5) 生成排序後的日期清單（使用價格的交易日，不含週末/休市）
     const dates = Array.from(dateSet).sort(); // 'YYYY-MM-DD' 字串排序即時間排序
 
+    // 4-1) 基準的歷史價；日期對齊到持股的交易日，休市日沿用前一天
+    // ponytail: 用 close 不用 adjclose，因為持股市值也沒算配息，兩邊才公平；要比含息報酬兩邊都得改
+    let benchPrices = null;
+    let benchCurrency = null;
+    if (benchmark) {
+      for (const candidate of buildSymbolCandidates(benchmark)) {
+        try {
+          const chart = await yahooFinance.chart(candidate, yfOpts);
+          const raw = new Map();
+          for (const q of chart?.quotes || []) {
+            if (q.close != null && q.date) raw.set(toDateKeyUTC(new Date(q.date)), Number(q.close));
+          }
+          if (raw.size === 0) continue;
+          benchPrices = ratesForDates([...new Set([...raw.keys(), ...dates])].sort(), raw);
+          benchCurrency = String(chart.meta?.currency || 'USD').toUpperCase();
+          break;
+        } catch (e) {
+          console.warn(`[holdings-chart] Failed to fetch benchmark ${candidate}:`, e?.message || e);
+        }
+      }
+      if (!benchPrices) return res.status(502).json({ message: `No price data for benchmark ${benchmark}` });
+      if (!SUPPORTED_CURRENCIES.includes(benchCurrency)) {
+        return res.status(400).json({ message: `Unsupported benchmark currency ${benchCurrency}` });
+      }
+    }
+
     // 5-1) 持股幣別與輸出幣別不同時，逐一抓該幣別的歷史匯率（以 USD 為中介，每個幣別一條 XXX=X）
-    const neededCurrencies = [...new Set([...symbols.map((s) => currencyBySymbol[s]), currency])]
+    const holdingCurrencies = [...symbols.map((s) => currencyBySymbol[s]), ...(benchCurrency ? [benchCurrency] : [])];
+    const neededCurrencies = [...new Set([...holdingCurrencies, currency])]
       .filter((code) => code && code !== 'USD');
-    const needsConversion = symbols.some((s) => currencyBySymbol[s] !== currency);
+    const needsConversion = holdingCurrencies.some((code) => code !== currency);
 
     // Map<code, Map<dateKey, rate>>
     const fxByCurrency = new Map();
@@ -467,6 +514,14 @@ router.get('/holdings-chart', async (req, res) => {
       const rounded = Math.round(dayValue * 100) / 100;
       // flow：當日淨投入（顯示幣別），前端算時間加權報酬（TWR）時用來扣掉資金進出
       result.push({ date: dk, value: rounded, close: rounded, flow: Math.round(dayFlow * 100) / 100 });
+    }
+
+    if (benchPrices) {
+      const values = benchmarkValues(
+        result.map((p) => p.flow),
+        result.map((p) => convert(benchPrices.get(p.date), benchCurrency, currency, ratesOnDate(fxByCurrency, p.date))),
+      );
+      result.forEach((p, i) => { p.benchmark = values[i] == null ? null : Math.round(values[i] * 100) / 100; });
     }
 
     // 去掉第一筆買入前的 0 值前綴，中間的 0（例如全數賣出後空手）保留下來；

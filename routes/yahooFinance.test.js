@@ -1,6 +1,6 @@
 // node routes/yahooFinance.test.js
 import assert from 'node:assert/strict';
-import { lastSessionCloses, sectorWeightsOf, companyWeightsOf } from './yahooFinance.js';
+import { benchmarkValues, lastSessionCloses, sectorWeightsOf, companyWeightsOf } from './yahooFinance.js';
 
 const q = (iso, close) => ({ date: new Date(iso), close });
 
@@ -27,6 +27,9 @@ assert.deepEqual(companyWeightsOf('QQQ', { topHoldings: { holdings: [{ symbol: '
   [{ symbol: 'AAPL', name: 'Apple', weight: 0.08 }]);
 assert.deepEqual(companyWeightsOf('2330.TW', { summaryProfile: { sector: 'Technology' } }), [{ symbol: '2330.TW', name: '', weight: 1 }]);
 assert.deepEqual(companyWeightsOf('BTC-USD', {}), []);
+
+// 回測基準：100 元買在 10 → 漲到 20 值 200 → 賣 50 剩 150 → 再大賣也只賣光不放空 → 沒價格回 null
+assert.deepEqual(benchmarkValues([100, 0, -50, -999, 0], [10, 20, 20, 20, null]), [100, 200, 150, 0, null]);
 
 console.log('yahooFinance ok');
 process.exit(0); // 匯入 router 會建立 prisma 連線，跑完直接結束
