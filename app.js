@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { rateLimit } from './utils/rateLimit.js';
 
 dotenv.config();
 
@@ -29,6 +30,10 @@ app.use(cors({
   preflightContinue: false, // 自動處理 OPTIONS
 }));
 
+// 放在 cors 之後：429 也帶 CORS 標頭，前端才讀得到訊息；預檢請求不計數
+// 組合分析會對每檔持股各打一次 chart，上限要容得下
+app.use(rateLimit(300));
+
 app.use(express.json()); //自動解析 Content-Type: application/json 的請求 body
 
 // 驗證 Firebase ID token，並用驗證後的 uid 覆蓋 client 傳來的 uid
@@ -38,6 +43,8 @@ app.use(express.json()); //自動解析 Content-Type: application/json 的請求
 initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || 'asset-profolio-tracker' });
 const DEMO_UID = 'demo-user';
 const DEMO_WRITABLE = new Set(['/api/holdings/refresh-prices', '/api/dividends/sync']);
+// 這兩支不用登入，又會對每檔持股各打一次 Yahoo，另外收緊
+const demoWriteLimit = rateLimit(20);
 
 const authenticate = async (req, res, next) => {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -56,12 +63,12 @@ const authenticate = async (req, res, next) => {
   Object.defineProperty(req, 'query', { value: { ...req.query, uid }, writable: true });
   if (req.body && typeof req.body === 'object') req.body.uid = uid;
   req.user = { uid, email };
+  if (uid === DEMO_UID && req.method !== 'GET') return demoWriteLimit(req, res, next);
   next();
 };
 
 import transactionsRoute from './routes/transactions.js';
 import userRoute from './routes/users.js';
-import searchRoute from './routes/tiingo/search.js';
 import holdingsRoute from './routes/holdings.js';
 import portfolioRoute from './routes/portfolio.js';
 import allocationRoute from './routes/allocation.js';
@@ -73,7 +80,6 @@ import fxExchangesRoute from './routes/fxExchanges.js';
 // 路由掛載（有讀寫使用者資料的都要過 authenticate）
 app.use('/api/transactions', authenticate, transactionsRoute);
 app.use('/api/user', authenticate, userRoute);
-app.use('/api/search', searchRoute);
 app.use('/api/holdings', authenticate, holdingsRoute);
 app.use('/api/portfolio', authenticate, portfolioRoute);
 app.use('/api/allocation', authenticate, allocationRoute);

@@ -44,7 +44,6 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  console.log('Received /api/portfolio post request:', req.body);
   const { 
     uid,
     name,
@@ -101,7 +100,6 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/', async (req, res) => {
-  console.log('Received /api/portfolio put request:', req.body);
   const {
     id,
     uid,
@@ -146,7 +144,6 @@ router.put('/', async (req, res) => {
 
 router.delete('/', async (req, res) => {
   const { ids, uid } = req.body;
-  console.log('Received /api/portfolio delete request:', ids, uid);
   if (!uid || !Array.isArray(ids) || ids.length === 0) {
     return res.status(400).json({ message: 'Missing required fields' });
   }

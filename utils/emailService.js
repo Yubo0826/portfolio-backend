@@ -16,7 +16,7 @@ const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KE
 export async function sendEmail(to, subject, html) {
   // 回傳 false：呼叫端會當成寄失敗，不標記已通知，之後補寄
   if (!resend) {
-    console.error("未設定 RESEND_API_KEY，略過寄信:", subject)
+    console.error("未設定 RESEND_API_KEY，略過寄信")
     return false
   }
   try {

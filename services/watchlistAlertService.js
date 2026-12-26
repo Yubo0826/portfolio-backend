@@ -1,6 +1,7 @@
 import prisma from '../utils/prisma.js';
 import { sendEmail } from '../utils/emailService.js';
 import { getLatestPrice } from '../routes/holdings.js';
+import { escapeHtml } from '../utils/html.js';
 
 /**
  * 挑出到價的關注項目，依使用者分組
@@ -49,14 +50,14 @@ export async function checkWatchlistAlerts({ getPrice = getLatestPrice, send = s
   console.log('關注清單目標價檢查完成');
 }
 
-const buildAlertEmailTemplate = (items) => `
+export const buildAlertEmailTemplate = (items) => `
   <h2>關注清單到價通知</h2>
   <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>標的</th><th>名稱</th><th>目前價格</th><th>目標價</th></tr>
     ${items.map(i => `
       <tr>
-        <td>${i.symbol}</td>
-        <td>${i.name ?? ''}</td>
+        <td>${escapeHtml(i.symbol)}</td>
+        <td>${escapeHtml(i.name)}</td>
         <td>${i.price}</td>
         <td>${i.above ? '≥' : '≤'} ${i.target}</td>
       </tr>`).join('')}

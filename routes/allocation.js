@@ -39,7 +39,6 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-    console.log('Received /api/allocation update request:', req.body);
     const { assets, uid } = req.body;
     const portfolio_id = Number(req.body.portfolio_id);
 

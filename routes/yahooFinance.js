@@ -1,5 +1,4 @@
 import express from 'express';
-import fetch from 'node-fetch';
 import YahooFinance from 'yahoo-finance2';
 import { buildSymbolCandidates, normalizeSymbol } from '../utils/symbol.js';
 const yahooFinance = new YahooFinance();
@@ -188,7 +187,6 @@ export const benchmarkValues = (flows, prices) => {
 // 搜尋股票代碼（模糊查詢）
 router.get('/symbol', async (req, res) => {
     const { query } = req.query;
-    console.log('Received /api/yahooFinance/symbol request:', query);
   try {
     // Yahoo Search schema 偶爾漂移，這裡以無驗證模式抓原始結果避免整包失敗。
     const result = await yahooFinance.search(query, undefined, { validateResult: false });
@@ -202,12 +200,14 @@ router.get('/symbol', async (req, res) => {
 // 即時報價
 router.get('/quote', async (req, res) => {
     const { symbol } = req.query;
-    console.log('Received /api/yahooFinance/quote request:', req.query);
+    if (!symbol || [].concat(symbol).length > 100) {
+      return res.status(400).json({ message: 'symbol must list 1-100 symbols' });
+    }
   try {
     const result = await yahooFinance.quote(symbol);
     // spark=1：每檔附上最後一個交易時段的 5 分 K 收盤價（儀表板大盤指數迷你走勢圖）
     if (req.query.spark) {
-      const list = [].concat(result ?? []);
+      const list = [].concat(result ?? []).slice(0, 10); // 每檔各打一次 Yahoo，只附前 10 檔
       await Promise.all(list.map(async (q) => { q.spark = await fetchSessionCloses(q.symbol); }));
     }
     res.json(result);
@@ -219,7 +219,6 @@ router.get('/quote', async (req, res) => {
 // 歷史股價（chart）
 router.get('/chart', async (req, res) => {
     const { symbol, period1, period2, interval = '1d' } = req.query;
-    console.log('Received /api/yahooFinance/chart request:', req.query);
   try {
     const result = await yahooFinance.chart(symbol, { period1, period2, interval });
     res.json(result);
@@ -539,7 +538,6 @@ router.get('/holdings-chart', async (req, res) => {
 // 拿 user allocation 的歷史股價
 router.get('/allocation-chart', async (req, res) => {
     const { uid, portfolio_id, period1, period2, interval = '1d' } = req.query;
-    console.log('Received /api/yahooFinance/allocation-chart request:', req.query);
     if (!uid || !portfolio_id) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
@@ -626,7 +624,6 @@ router.get('/sectors', async (req, res) => {
 // 公司財報摘要
 router.get('/summary', async (req, res) => {
   const { symbol } = req.query;
-  console.log('Received /api/yahooFinance/summary request:', req.query);
   // https://jsr.io/@gadicc/yahoo-finance2/doc/modules/quoteSummary
   const modules = ['assetProfile', 'summaryProfile', 'summaryDetail', 'financialData', 'defaultKeyStatistics', 'price']; // 可根據需要擴充
   try {
@@ -655,7 +652,6 @@ router.get('/fund-holdings', async (req, res) => {
 // 熱門股票（Yahoo Trending tickers）
 router.get('/trending', async (req, res) => {
     const { region = 'US', lang = 'en-US' } = req.query;
-    console.log('Received /api/yahooFinance/trending request:', req.query);
   try {
     // schema 偶爾漂移，以無驗證模式抓原始結果避免整包失敗。
     const trendingResult = await yahooFinance.trendingSymbols(region, { count: 5, lang }, {
@@ -701,7 +697,6 @@ router.get('/trending', async (req, res) => {
 // 推薦股票（單一 symbol）
 router.get('/recommend', async (req, res) => {
     const { symbol } = req.query;
-    console.log('Received /api/yahooFinance/recommend request:', req.query);
   try {
     const result = await yahooFinance.recommendationsBySymbol(symbol);
     res.json(result);
@@ -714,8 +709,6 @@ router.get('/recommend', async (req, res) => {
 router.get('/recommend/cards', async (req, res) => {
   const sourceSymbol = String(req.query.symbol || '').trim().toUpperCase();
   const limit = parseRecommendationLimit(req.query.limit);
-
-  console.log('Received /api/yahooFinance/recommend/cards request:', req.query);
 
   if (!sourceSymbol) {
     return res.status(400).json({ message: 'Missing required query param: symbol' });
@@ -783,7 +776,6 @@ router.get('/recommend/cards', async (req, res) => {
 // 用法：GET /api/yahooFinance/recommend/symbols?symbols=AAPL,MSFT,GOOG&limit=10
 router.get('/recommend/symbols', async (req, res) => {
     const { symbols, limit = 10 } = req.query;
-    console.log('Received /api/yahooFinance/recommend/symbols request:', req.query);
     if (!symbols) {
       return res.status(400).json({ message: 'Missing required query param: symbols' });
     }
@@ -845,7 +837,6 @@ router.get('/screener/presets', (req, res) => {
 // 用法：GET /api/yahooFinance/screener?scrIds=day_gainers&count=10&region=US&lang=en-US
 router.get('/screener', async (req, res) => {
   const { scrIds = 'day_gainers', count = 25, region = 'US', lang = 'en-US' } = req.query;
-  console.log('Received /api/yahooFinance/screener request:', req.query);
 
   if (!SCREENER_PRESETS.includes(scrIds)) {
     return res.status(400).json({

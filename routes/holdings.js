@@ -26,8 +26,6 @@ router.get('/', async (req, res) => {
 
 router.post('/refresh-prices', async (req, res) => {
   const { uid, portfolio_id } = req.body;
-  
-  console.log('Received /api/holdings/refresh-prices request:', { uid, portfolio_id });
 
   if (!uid || !portfolio_id) {
     return res.status(400).json({ message: 'Missing required fields' });
@@ -63,8 +61,6 @@ router.post('/refresh-prices', async (req, res) => {
 
 router.delete('/', async (req, res) => {
   const { ids, portfolio_id, uid } = req.body; // e.g., { ids: [1, 2, 3] }
-
-  console.log('Received /api/holdings delete request:', { uid, ids, portfolio_id });
 
   if (!uid || !Array.isArray(ids) || ids.length === 0 || !portfolio_id) {
     return res.status(400).json({ message: 'Missing required fields' });

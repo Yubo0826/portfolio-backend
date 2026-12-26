@@ -20,8 +20,6 @@
     "express": "^5.1.0",
     "firebase-admin": "^14.5.0",
     "node-cron": "^4.2.1",
-    "node-fetch": "^3.3.2",
-    "nodemailer": "^7.0.10",
     "resend": "^6.4.2",
     "yahoo-finance2": "^3.14.1"
   },

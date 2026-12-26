@@ -22,10 +22,9 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
       NODE_ENV: development # 開放 localhost CORS
-      # 以下從專案根目錄的 .env 帶入，沒設也能啟動（寄信、搜尋會失敗）
+      # 以下從專案根目錄的 .env 帶入，沒設也能啟動（寄信會失敗）
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
-      TIINGO_API_KEY: ${TIINGO_API_KEY:-}
     ports:
       - "3000:3000"
     depends_on:

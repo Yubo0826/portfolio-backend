@@ -5,8 +5,6 @@ import prisma from '../utils/prisma.js';
 
 // 建立新使用者
 router.post('/', async (req, res) => {
-  console.log('Received /api/user data:', req.body);
-
   try {
     const { uid, displayName, portfolioName } = req.body;
     // 只用 token 驗證過的 email；不 fallback 到 body，否則沒 token 時可用任意信箱建帳號、讓提醒信寄給別人
@@ -77,7 +75,6 @@ router.post('/send-test-email', async (req, res) => {
       subject: 'Test Email',
       text: 'This is a test email sent from the portfolio backend.'
     };
-    console.log('Sending test email to:', emailOptions);
     if (!await sendEmail(emailOptions.to, emailOptions.subject, emailOptions.text)) {
       return res.status(502).json({ message: 'Failed to send test email' });
     }

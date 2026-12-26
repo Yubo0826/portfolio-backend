@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeAllocations } from './portfolioService.js';
+import { buildDriftEmailTemplate, computeAllocations } from './portfolioService.js';
 
 const h = (symbol, current_price, total_shares, currency) => ({ symbol, current_price, total_shares, currency });
 
@@ -14,4 +14,10 @@ test('台美股混合時先換成 USD 再算佔比', () => {
 test('沒價格或沒股數的不算，全空回傳空物件', () => {
   assert.deepEqual(computeAllocations([h('A', null, 10, 'USD'), h('B', 10, 1, 'USD')], 30), { B: 1 });
   assert.deepEqual(computeAllocations([h('A', null, 10, 'USD')], 30), {});
+});
+
+test('偏差通知信：投資組合名稱與代號會跳脫 HTML', () => {
+  const html = buildDriftEmailTemplate({ name: '<img src=x>' }, [{ symbol: '<b>A</b>' }], 0.05);
+  assert.ok(html.includes('&lt;img src=x&gt;') && html.includes('&lt;b&gt;A&lt;/b&gt;'));
+  assert.ok(!html.includes('<img') && !html.includes('<b>A'));
 });

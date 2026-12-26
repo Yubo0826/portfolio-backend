@@ -37,7 +37,6 @@ router.get('/', async (req, res) => {
 
 // Create a new transaction
 router.post('/', async (req, res) => {
-  console.log('Received transaction data:', req.body);
   try {
     const {
       uid,
@@ -121,7 +120,6 @@ router.post('/', async (req, res) => {
 
 // Bulk create transactions
 router.post('/bulk', async (req, res) => {
-  console.log('Received bulk transaction data:', req.body);
   try {
     const { uid, portfolio_id, transactions } = req.body;
     const normalizedPortfolioId = Number(portfolio_id);
